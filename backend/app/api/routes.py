@@ -3,7 +3,13 @@ from sqlmodel import Session
 
 from app.chat.service import ChatService
 from app.core.database import get_session
-from app.models.schemas import ResetResponse, SessionCreateResponse, SessionDTO
+from app.models.schemas import (
+    ChatSendRequest,
+    ChatSendResponse,
+    ResetResponse,
+    SessionCreateResponse,
+    SessionDTO,
+)
 
 router = APIRouter()
 
@@ -30,3 +36,11 @@ def read_session(session_id: str, service: ChatService = Depends(get_chat_servic
 @router.post("/sessions/{session_id}/reset", response_model=ResetResponse)
 def reset_session(session_id: str, service: ChatService = Depends(get_chat_service)) -> ResetResponse:
     return service.reset_session(session_id)
+
+
+@router.post("/chat/send", response_model=ChatSendResponse)
+def send_chat_message(
+    request: ChatSendRequest,
+    service: ChatService = Depends(get_chat_service),
+) -> ChatSendResponse:
+    return service.send_message(request)

@@ -33,9 +33,53 @@ PROVINCES = [
     "西藏",
     "宁夏",
     "新疆",
+    "北京",
+    "天津",
+    "上海",
+    "重庆",
+    "河北",
+    "山西",
+    "辽宁",
+    "吉林",
+    "黑龙江",
+    "江苏",
+    "浙江",
+    "安徽",
+    "福建",
+    "江西",
+    "山东",
+    "河南",
+    "湖北",
+    "湖南",
+    "广东",
+    "海南",
+    "四川",
+    "贵州",
+    "云南",
+    "陕西",
+    "甘肃",
+    "青海",
+    "内蒙古",
+    "广西",
+    "西藏",
+    "宁夏",
+    "新疆",
 ]
 
 SUBJECTS = [
+    "物化生",
+    "物化地",
+    "物化政",
+    "物生地",
+    "物生政",
+    "物政地",
+    "史政地",
+    "史政生",
+    "史地生",
+    "物理",
+    "历史",
+    "理科",
+    "文科",
     "物化生",
     "物化地",
     "物化政",
@@ -65,6 +109,20 @@ REGIONS = [
     "省内",
     "本省",
     "离家近",
+    "江浙沪",
+    "北上广",
+    "北京",
+    "上海",
+    "深圳",
+    "广州",
+    "杭州",
+    "南京",
+    "武汉",
+    "成都",
+    "西安",
+    "省内",
+    "本省",
+    "离家近",
 ]
 FAMILY_KEYWORDS = [
     "普通家庭",
@@ -79,9 +137,35 @@ FAMILY_KEYWORDS = [
     "做生意",
     "烟草",
     "石油",
+    "普通家庭",
+    "没资源",
+    "电力",
+    "电网",
+    "铁路",
+    "医生",
+    "教师",
+    "老师",
+    "公务员",
+    "做生意",
+    "烟草",
+    "石油",
 ]
 GOALS = ["好就业", "就业", "考公", "考研", "稳定", "高薪", "赚钱", "深造", "出国", "离家近"]
+GOALS = ["好就业", "就业", "考公", "考研", "稳定", "高薪", "赚钱", "深造", "出国", "离家近"] + GOALS
 INTERESTS = [
+    "计算机",
+    "电气",
+    "电子信息",
+    "临床",
+    "口腔",
+    "金融",
+    "法学",
+    "汉语言",
+    "师范",
+    "护理",
+    "会计",
+    "土木",
+    "机械",
     "计算机",
     "电气",
     "电子信息",
@@ -200,6 +284,13 @@ def _extract_avoidance_match(text: str) -> tuple[str, tuple[int, int]] | None:
 
 def _extract_region(text: str, excluded_spans: list[tuple[int, int]] | None = None) -> str | None:
     excluded_spans = excluded_spans or []
+    for pattern in [r"(?:想去|想在|留在|去|最好)\s*([^，。?.；; ]{1,12})"]:
+        for match in re.finditer(pattern, text):
+            if _overlaps(match.span(), excluded_spans):
+                continue
+            region = _first_keyword(match.group(1), REGIONS)
+            if region:
+                return region
     for pattern in [r"(?:想去|想在|留在|去|最好)\s*([^，。,.；; ]{1,12})"]:
         for match in re.finditer(pattern, text):
             if _overlaps(match.span(), excluded_spans):

@@ -223,3 +223,71 @@ def test_session_messages_are_ordered_by_created_at_then_id(client):
         "second",
         "third",
     ]
+
+
+def test_send_chat_message_updates_slots_persists_messages_and_returns_reply(client):
+    create_response = client.post("/api/sessions")
+    session_id = create_response.json()["session_id"]
+
+    response = client.post(
+        "/api/chat/send",
+        json={
+            "session_id": session_id,
+            "content": "湖北物理580，普通家庭，想在武汉好就业",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert "先别急" in body["reply"]
+    assert body["slots"]["province"] == "湖北"
+    assert body["slots"]["score"] == 580
+    assert body["ready_for_analysis"] is True
+    assert body["missing_slots"] == []
+
+    get_response = client.get(f"/api/sessions/{session_id}")
+
+    assert get_response.status_code == 200
+    messages = get_response.json()["messages"]
+    assert [message["role"] for message in messages] == ["user", "assistant"]
+    assert messages[0]["content"] == "湖北物理580，普通家庭，想在武汉好就业"
+    assert messages[1]["content"] == body["reply"]
+
+
+def test_send_chat_message_returns_missing_slots_until_ready(client):
+    create_response = client.post("/api/sessions")
+    session_id = create_response.json()["session_id"]
+
+    response = client.post(
+        "/api/chat/send",
+        json={"session_id": session_id, "content": "湖北物理580"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["slots"]["province"] == "湖北"
+    assert body["slots"]["score"] == 580
+    assert body["ready_for_analysis"] is False
+    assert body["missing_slots"] == ["核心诉求"]
+    assert "核心诉求" in body["reply"]
+
+
+def test_send_chat_message_rejects_missing_session(client):
+    response = client.post(
+        "/api/chat/send",
+        json={"session_id": "not-found", "content": "湖北物理580"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_send_chat_message_rejects_blank_content(client):
+    create_response = client.post("/api/sessions")
+    session_id = create_response.json()["session_id"]
+
+    response = client.post(
+        "/api/chat/send",
+        json={"session_id": session_id, "content": "   "},
+    )
+
+    assert response.status_code == 422
