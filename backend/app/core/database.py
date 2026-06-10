@@ -51,6 +51,9 @@ def _enable_sqlite_foreign_keys(engine: Engine) -> None:
 
 
 def create_db_and_tables() -> None:
+    # Import model modules so SQLModel metadata is populated before create_all().
+    import app.models  # noqa: F401
+
     SQLModel.metadata.create_all(get_engine())
 
 

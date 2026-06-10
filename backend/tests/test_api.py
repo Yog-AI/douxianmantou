@@ -1,4 +1,8 @@
+from datetime import UTC, datetime
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -95,6 +99,41 @@ def test_chat_message_session_id_references_chat_session():
     assert {foreign_key.target_fullname for foreign_key in foreign_keys} == {"chatsession.id"}
 
 
+def test_create_db_and_tables_registers_models_without_routes_or_service(tmp_path):
+    database_path = tmp_path / "direct-init.db"
+    backend_path = Path(__file__).parents[1]
+    code = """
+import sys
+
+from sqlalchemy import inspect
+
+from app.core.database import create_db_and_tables, get_engine
+
+assert "app.api.routes" not in sys.modules
+assert "app.chat.service" not in sys.modules
+
+create_db_and_tables()
+
+assert "app.api.routes" not in sys.modules
+assert "app.chat.service" not in sys.modules
+
+tables = set(inspect(get_engine()).get_table_names())
+missing = {"chatsession", "chatmessage"} - tables
+if missing:
+    raise SystemExit(f"missing tables: {sorted(missing)}")
+"""
+    env = os.environ | {"DATABASE_URL": f"sqlite:///{database_path.as_posix()}"}
+
+    subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=backend_path,
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
 def test_chat_message_requires_existing_session(client):
     with Session(get_engine()) as db:
         db.add(ChatMessage(session_id="missing", role="user", content="hi"))
@@ -119,3 +158,68 @@ def test_session_slots_track_in_place_mutations(client):
 
     assert get_response.status_code == 200
     assert get_response.json()["slots"] == {"goal": "就业"}
+
+
+def test_chat_message_meta_tracks_in_place_mutations(client):
+    create_response = client.post("/api/sessions")
+    session_id = create_response.json()["session_id"]
+
+    with Session(get_engine()) as db:
+        message = ChatMessage(session_id=session_id, role="user", content="hello")
+        db.add(message)
+        db.commit()
+        message_id = message.id
+
+    with Session(get_engine()) as db:
+        message = db.get(ChatMessage, message_id)
+        message.meta["ready_for_analysis"] = True
+        db.add(message)
+        db.commit()
+
+    with Session(get_engine()) as db:
+        message = db.get(ChatMessage, message_id)
+
+        assert message.meta["ready_for_analysis"] is True
+
+
+def test_session_messages_are_ordered_by_created_at_then_id(client):
+    create_response = client.post("/api/sessions")
+    session_id = create_response.json()["session_id"]
+    created_at = datetime(2026, 1, 1, tzinfo=UTC)
+
+    with Session(get_engine()) as db:
+        db.add_all(
+            [
+                ChatMessage(
+                    id="message-c",
+                    session_id=session_id,
+                    role="user",
+                    content="third",
+                    created_at=created_at,
+                ),
+                ChatMessage(
+                    id="message-a",
+                    session_id=session_id,
+                    role="user",
+                    content="first",
+                    created_at=created_at,
+                ),
+                ChatMessage(
+                    id="message-b",
+                    session_id=session_id,
+                    role="assistant",
+                    content="second",
+                    created_at=created_at,
+                ),
+            ]
+        )
+        db.commit()
+
+    get_response = client.get(f"/api/sessions/{session_id}")
+
+    assert get_response.status_code == 200
+    assert [message["content"] for message in get_response.json()["messages"]] == [
+        "first",
+        "second",
+        "third",
+    ]
