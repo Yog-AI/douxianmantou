@@ -18,7 +18,7 @@ class ChatSession(SQLModel, table=True):
 
 class ChatMessage(SQLModel, table=True):
     id: str = Field(default_factory=lambda: str(uuid4()), primary_key=True)
-    session_id: str = Field(index=True)
+    session_id: str = Field(foreign_key="chatsession.id", index=True)
     role: str = Field(index=True)
     content: str
     meta: dict = Field(default_factory=dict, sa_column=Column(JSON))
