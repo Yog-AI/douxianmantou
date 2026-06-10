@@ -1,9 +1,16 @@
 from collections.abc import Generator
+from importlib import import_module
+import os
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.core.config import get_settings
+
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+get_settings.cache_clear()
+
+app = import_module("app.main").app
 
 
 @pytest.fixture
