@@ -2,6 +2,8 @@ from collections.abc import Generator
 from functools import lru_cache
 from pathlib import Path
 
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -26,13 +28,26 @@ def get_engine():
     )
 
     if settings.database_url == "sqlite:///:memory:":
-        return create_engine(
+        engine = create_engine(
             settings.database_url,
             connect_args=connect_args,
             poolclass=StaticPool,
         )
+    else:
+        engine = create_engine(settings.database_url, connect_args=connect_args)
 
-    return create_engine(settings.database_url, connect_args=connect_args)
+    if settings.database_url.startswith("sqlite"):
+        _enable_sqlite_foreign_keys(engine)
+
+    return engine
+
+
+def _enable_sqlite_foreign_keys(engine: Engine) -> None:
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 def create_db_and_tables() -> None:

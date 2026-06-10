@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlmodel import Session, select
 
 from app.models.db import ChatMessage, ChatSession
-from app.models.schemas import MessageDTO, SessionCreateResponse, SessionDTO
+from app.models.schemas import MessageDTO, ResetResponse, SessionCreateResponse, SessionDTO
 
 
 class ChatService:
@@ -26,7 +26,7 @@ class ChatService:
         messages = self.db.exec(
             select(ChatMessage)
             .where(ChatMessage.session_id == session_id)
-            .order_by(ChatMessage.created_at)
+            .order_by(ChatMessage.created_at, ChatMessage.id)
         ).all()
 
         return SessionDTO(
@@ -38,7 +38,7 @@ class ChatService:
             ],
         )
 
-    def reset_session(self, session_id: str) -> dict[str, bool | str]:
+    def reset_session(self, session_id: str) -> ResetResponse:
         chat_session = self.db.get(ChatSession, session_id)
         if chat_session is None:
             raise HTTPException(status_code=404, detail="Session not found")
@@ -51,4 +51,4 @@ class ChatService:
         chat_session.updated_at = datetime.now(UTC)
         self.db.add(chat_session)
         self.db.commit()
-        return {"session_id": session_id, "reset": True}
+        return ResetResponse(session_id=session_id, reset=True)

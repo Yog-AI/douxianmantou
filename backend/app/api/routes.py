@@ -28,5 +28,5 @@ def read_session(session_id: str, service: ChatService = Depends(get_chat_servic
 
 
 @router.post("/sessions/{session_id}/reset", response_model=ResetResponse)
-def reset_session(session_id: str, service: ChatService = Depends(get_chat_service)) -> dict[str, bool | str]:
+def reset_session(session_id: str, service: ChatService = Depends(get_chat_service)) -> ResetResponse:
     return service.reset_session(session_id)

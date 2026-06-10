@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from app.core.database import get_engine
@@ -91,3 +93,29 @@ def test_chat_message_session_id_references_chat_session():
     foreign_keys = ChatMessage.__table__.c.session_id.foreign_keys
 
     assert {foreign_key.target_fullname for foreign_key in foreign_keys} == {"chatsession.id"}
+
+
+def test_chat_message_requires_existing_session(client):
+    with Session(get_engine()) as db:
+        db.add(ChatMessage(session_id="missing", role="user", content="hi"))
+
+        with pytest.raises(IntegrityError):
+            db.commit()
+
+        db.rollback()
+
+
+def test_session_slots_track_in_place_mutations(client):
+    create_response = client.post("/api/sessions")
+    session_id = create_response.json()["session_id"]
+
+    with Session(get_engine()) as db:
+        chat_session = db.get(ChatSession, session_id)
+        chat_session.slots["goal"] = "就业"
+        db.add(chat_session)
+        db.commit()
+
+    get_response = client.get(f"/api/sessions/{session_id}")
+
+    assert get_response.status_code == 200
+    assert get_response.json()["slots"] == {"goal": "就业"}
