@@ -27,3 +27,30 @@ def test_health_does_not_create_runtime_database_file(client):
 
     assert response.status_code == 200
     assert not database_path.exists()
+
+
+def test_create_and_get_session(client):
+    create_response = client.post("/api/sessions")
+
+    assert create_response.status_code == 200
+    created = create_response.json()
+    assert created["session_id"]
+    assert created["created_at"]
+
+    get_response = client.get(f"/api/sessions/{created['session_id']}")
+
+    assert get_response.status_code == 200
+    body = get_response.json()
+    assert body["session_id"] == created["session_id"]
+    assert body["slots"] == {}
+    assert body["messages"] == []
+
+
+def test_reset_session_clears_messages_and_slots(client):
+    create_response = client.post("/api/sessions")
+    session_id = create_response.json()["session_id"]
+
+    reset_response = client.post(f"/api/sessions/{session_id}/reset")
+
+    assert reset_response.status_code == 200
+    assert reset_response.json() == {"session_id": session_id, "reset": True}
