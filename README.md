@@ -34,3 +34,30 @@
 3. 梳理首批数据源：考试院、阳光高考、招生章程、招生计划、学校官网、就业质量报告。
 4. 搭建小程序工程和基础页面。
 5. 建立数据对象、来源记录和风险标签体系。
+
+## 轻咨询 MVP 本地运行
+
+### 后端
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+copy .env.example .env
+uvicorn app.main:app --reload
+```
+
+后端默认运行在 `http://127.0.0.1:8000`。
+
+### 前端
+
+```powershell
+cd frontend
+npm install
+npm run dev:h5
+```
+
+开发期前端会请求 `http://127.0.0.1:8000/api`。发布到小程序前，需要把
+`frontend/src/services/api.ts` 中的 API 地址替换为正式后端域名，并在小程序后台配置
+request 合法域名。
