@@ -156,9 +156,29 @@ def _extract_rank(text: str) -> int | None:
     return None
 
 
+def _extract_province(text: str) -> str | None:
+    best: tuple[int, int, str] | None = None
+    for province in PROVINCES:
+        escaped = re.escape(province)
+        context_patterns = [
+            rf"{escaped}\s*(?:考生|高考|卷|省份)",
+            rf"(?:来自|省份)\s*{escaped}",
+            rf"在\s*{escaped}\s*高考",
+            rf"^{escaped}\s*(?:{'|'.join(SUBJECTS)})?\s*(?:[3-7]\d{{2}}|位次|排名|排位)",
+        ]
+        for pattern in context_patterns:
+            match = re.search(pattern, text)
+            if match:
+                start = text.find(province, match.start(), match.end())
+                candidate = (start, -len(province), province)
+                if best is None or candidate < best:
+                    best = candidate
+    return best[2] if best else None
+
+
 def _extract_avoidance_match(text: str) -> tuple[str, tuple[int, int]] | None:
     patterns = [
-        r"(?:别去|不要去|不想去|不想学|不考虑|不要|不接受|排斥|讨厌)([^，。,.；; ]{2,8})",
+        r"(?:别去|不要去|不想去|不去|不想学|不考虑|不要|不接受|排斥|讨厌)([^，。,.；; ]{2,8})",
         r"千万别(?:去|学)?([^，。,.；; ]{2,8})",
     ]
     for pattern in patterns:
@@ -187,13 +207,13 @@ def _extract_region(text: str, excluded_spans: list[tuple[int, int]] | None = No
             region = _first_keyword(match.group(1), REGIONS)
             if region:
                 return region
-    return _first_keyword(text, REGIONS, excluded_spans=excluded_spans)
+    return None
 
 
 def extract_slots(text: str) -> dict[str, Any]:
     slots: dict[str, Any] = {}
 
-    province = _first_keyword(text, PROVINCES)
+    province = _extract_province(text)
     if province:
         slots["province"] = province
 

@@ -91,12 +91,35 @@ def test_region_prefers_target_destination_over_province():
     assert slots["region"] == "上海"
 
 
+def test_destination_does_not_fill_province_or_make_analysis_ready():
+    slots = extract_slots("580分，想去上海就业")
+
+    assert "province" not in slots
+    assert slots["region"] == "上海"
+    assert ready_for_analysis(slots) is False
+
+
+def test_exam_origin_context_fills_province():
+    slots = extract_slots("北京考生，580分，想就业")
+
+    assert slots["province"] == "北京"
+    assert "region" not in slots
+
+
 def test_region_skips_negated_destination_and_uses_later_positive_destination():
     slots = extract_slots("北京考生，不想去上海，想在北京就业")
 
     assert slots["province"] == "北京"
     assert slots["region"] == "北京"
     assert slots.get("avoidance") == "上海"
+
+
+def test_plain_negated_destination_is_avoidance_not_province():
+    slots = extract_slots("580分，不去上海，想在北京就业")
+
+    assert slots.get("avoidance") == "上海"
+    assert slots["region"] == "北京"
+    assert "province" not in slots
 
 
 def test_region_fallback_skips_negated_only_destination():
@@ -112,6 +135,17 @@ def test_suffix_avoidance_does_not_become_positive_interest():
 
     assert slots["avoidance"] == "计算机"
     assert slots["interest"] == "电气"
+
+
+def test_region_not_filled_from_exam_origin_or_generic_occurrence():
+    slots = extract_slots("北京考生，580分，想就业")
+
+    assert slots["province"] == "北京"
+    assert "region" not in slots
+
+    slots = extract_slots("省内排名58000，想就业")
+
+    assert "region" not in slots
 
 
 def test_merge_slots_preserves_existing_when_update_empty_or_none():
