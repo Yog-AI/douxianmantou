@@ -1,0 +1,17 @@
+{
+  "name": "豆馅馒头",
+  "appid": "__UNI__DOUXIAN",
+  "description": "高考志愿轻咨询对话小程序",
+  "versionName": "0.1.0",
+  "versionCode": "1",
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false
+    },
+    "usingComponents": true
+  },
+  "h5": {
+    "title": "豆馅馒头"
+  }
+}

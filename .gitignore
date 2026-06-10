@@ -1,9 +1,12 @@
 # Local AI/code-search cache
 .ace-tool/
+.superpowers/
+.worktrees/
 
 # Dependencies
 node_modules/
 miniprogram_npm/
+.venv/
 
 # Build outputs
 dist/
@@ -27,6 +30,11 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+
+# Python/backend runtime artifacts
+__pycache__/
+.pytest_cache/
+backend/data/
 
 # OS and editor files
 .DS_Store
