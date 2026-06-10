@@ -187,7 +187,7 @@ def _extract_region(text: str, excluded_spans: list[tuple[int, int]] | None = No
             region = _first_keyword(match.group(1), REGIONS)
             if region:
                 return region
-    return _first_keyword(text, REGIONS)
+    return _first_keyword(text, REGIONS, excluded_spans=excluded_spans)
 
 
 def extract_slots(text: str) -> dict[str, Any]:

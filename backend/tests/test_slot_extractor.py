@@ -99,6 +99,14 @@ def test_region_skips_negated_destination_and_uses_later_positive_destination():
     assert slots.get("avoidance") == "上海"
 
 
+def test_region_fallback_skips_negated_only_destination():
+    slots = extract_slots("湖北考生，不想去上海，想就业")
+
+    assert slots["province"] == "湖北"
+    assert slots["avoidance"] == "上海"
+    assert "region" not in slots
+
+
 def test_suffix_avoidance_does_not_become_positive_interest():
     slots = extract_slots("计算机不要，电气也可以，想就业")
 
