@@ -158,7 +158,7 @@ def _extract_rank(text: str) -> int | None:
 
 def _extract_avoidance_match(text: str) -> tuple[str, tuple[int, int]] | None:
     patterns = [
-        r"(?:别去|不想去|不想学|不考虑|不要|不接受|排斥|讨厌)([^，。,.；; ]{2,8})",
+        r"(?:别去|不要去|不想去|不想学|不考虑|不要|不接受|排斥|讨厌)([^，。,.；; ]{2,8})",
         r"千万别(?:去|学)?([^，。,.；; ]{2,8})",
     ]
     for pattern in patterns:
@@ -170,17 +170,20 @@ def _extract_avoidance_match(text: str) -> tuple[str, tuple[int, int]] | None:
                     start = text.find(interest, match.start(1), match.end(1))
                     return interest, (start, start + len(interest))
             return candidate, match.span(1)
+    for interest in INTERESTS:
+        for start, end in _keyword_spans(text, interest):
+            suffix = text[end : end + 3]
+            if suffix.startswith("不要") or suffix.startswith("不考虑") or suffix.startswith("不想学"):
+                return interest, (start, end)
     return None
 
 
-def _extract_avoidance(text: str) -> str | None:
-    match = _extract_avoidance_match(text)
-    return match[0] if match else None
-
-
-def _extract_region(text: str) -> str | None:
+def _extract_region(text: str, excluded_spans: list[tuple[int, int]] | None = None) -> str | None:
+    excluded_spans = excluded_spans or []
     for pattern in [r"(?:想去|想在|留在|去|最好)\s*([^，。,.；; ]{1,12})"]:
         for match in re.finditer(pattern, text):
+            if _overlaps(match.span(), excluded_spans):
+                continue
             region = _first_keyword(match.group(1), REGIONS)
             if region:
                 return region
@@ -216,7 +219,7 @@ def extract_slots(text: str) -> dict[str, Any]:
     if avoidance_match:
         slots["avoidance"] = avoidance_match[0]
 
-    region = _extract_region(text)
+    region = _extract_region(text, excluded_spans=avoidance_spans)
     if region:
         slots["region"] = region
 

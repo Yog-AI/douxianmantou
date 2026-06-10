@@ -91,6 +91,21 @@ def test_region_prefers_target_destination_over_province():
     assert slots["region"] == "上海"
 
 
+def test_region_skips_negated_destination_and_uses_later_positive_destination():
+    slots = extract_slots("北京考生，不想去上海，想在北京就业")
+
+    assert slots["province"] == "北京"
+    assert slots["region"] == "北京"
+    assert slots.get("avoidance") == "上海"
+
+
+def test_suffix_avoidance_does_not_become_positive_interest():
+    slots = extract_slots("计算机不要，电气也可以，想就业")
+
+    assert slots["avoidance"] == "计算机"
+    assert slots["interest"] == "电气"
+
+
 def test_merge_slots_preserves_existing_when_update_empty_or_none():
     existing = {"province": "湖北", "score": 580}
 
