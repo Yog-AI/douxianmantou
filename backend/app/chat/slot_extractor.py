@@ -39,6 +39,9 @@ SUBJECTS = [
     "物化生",
     "物化地",
     "物化政",
+    "物生地",
+    "物生政",
+    "物政地",
     "史政地",
     "史政生",
     "史地生",
@@ -95,30 +98,68 @@ INTERESTS = [
 ]
 
 
-def _first_keyword(text: str, keywords: list[str]) -> str | None:
+def _keyword_spans(text: str, keyword: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    start = 0
+    while True:
+        index = text.find(keyword, start)
+        if index == -1:
+            return spans
+        spans.append((index, index + len(keyword)))
+        start = index + 1
+
+
+def _overlaps(span: tuple[int, int], excluded_spans: list[tuple[int, int]]) -> bool:
+    start, end = span
+    return any(start < excluded_end and excluded_start < end for excluded_start, excluded_end in excluded_spans)
+
+
+def _first_keyword(
+    text: str,
+    keywords: list[str],
+    excluded_spans: list[tuple[int, int]] | None = None,
+) -> str | None:
+    excluded_spans = excluded_spans or []
+    best: tuple[int, int, str] | None = None
     for keyword in keywords:
-        if keyword in text:
-            return keyword
-    return None
+        for start, end in _keyword_spans(text, keyword):
+            if _overlaps((start, end), excluded_spans):
+                continue
+            candidate = (start, -len(keyword), keyword)
+            if best is None or candidate < best:
+                best = candidate
+    return best[2] if best else None
 
 
 def _extract_score(text: str) -> int | None:
-    match = re.search(r"(?<!\d)([3-7]\d{2})\s*分?", text)
-    return int(match.group(1)) if match else None
+    patterns = [
+        r"(?<!\d)([3-7]\d{2})(?!\d)\s*分",
+        r"(?:考了|分数|高考)\s*([3-7]\d{2})(?!\d)",
+        rf"(?:{'|'.join(SUBJECTS)})\s*([3-7]\d{{2}})(?!\d)",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            return int(match.group(1))
+    return None
 
 
 def _extract_rank(text: str) -> int | None:
-    match = re.search(r"(?:位次|排名|排位)?\s*(\d{4,7})\s*(?:名|位)?", text)
-    if not match:
-        return None
-    value = int(match.group(1))
-    return value if value >= 1000 else None
-
-
-def _extract_avoidance(text: str) -> str | None:
     patterns = [
-        r"(?:别去|不想去|不接受|排斥|讨厌)([^，。,.；; ]{2,8})",
-        r"千万别([^，。,.；; ]{2,8})",
+        r"(?:位次|排名|排位)\s*(\d{4,7})(?!\d)",
+        r"(?<!\d)(\d{4,7})\s*(?:名|位)",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text)
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def _extract_avoidance_match(text: str) -> tuple[str, tuple[int, int]] | None:
+    patterns = [
+        r"(?:别去|不想去|不想学|不考虑|不要|不接受|排斥|讨厌)([^，。,.；; ]{2,8})",
+        r"千万别(?:去|学)?([^，。,.；; ]{2,8})",
     ]
     for pattern in patterns:
         match = re.search(pattern, text)
@@ -126,9 +167,24 @@ def _extract_avoidance(text: str) -> str | None:
             candidate = match.group(1)
             for interest in INTERESTS:
                 if interest in candidate:
-                    return interest
-            return candidate
+                    start = text.find(interest, match.start(1), match.end(1))
+                    return interest, (start, start + len(interest))
+            return candidate, match.span(1)
     return None
+
+
+def _extract_avoidance(text: str) -> str | None:
+    match = _extract_avoidance_match(text)
+    return match[0] if match else None
+
+
+def _extract_region(text: str) -> str | None:
+    for pattern in [r"(?:想去|想在|留在|去|最好)\s*([^，。,.；; ]{1,12})"]:
+        for match in re.finditer(pattern, text):
+            region = _first_keyword(match.group(1), REGIONS)
+            if region:
+                return region
+    return _first_keyword(text, REGIONS)
 
 
 def extract_slots(text: str) -> dict[str, Any]:
@@ -150,15 +206,17 @@ def extract_slots(text: str) -> dict[str, Any]:
     if subject:
         slots["subject"] = subject
 
-    interest = _first_keyword(text, INTERESTS)
+    avoidance_match = _extract_avoidance_match(text)
+    avoidance_spans = [avoidance_match[1]] if avoidance_match else []
+
+    interest = _first_keyword(text, INTERESTS, excluded_spans=avoidance_spans)
     if interest:
         slots["interest"] = interest
 
-    avoidance = _extract_avoidance(text)
-    if avoidance:
-        slots["avoidance"] = avoidance
+    if avoidance_match:
+        slots["avoidance"] = avoidance_match[0]
 
-    region = _first_keyword(text, REGIONS)
+    region = _extract_region(text)
     if region:
         slots["region"] = region
 
