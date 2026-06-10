@@ -1,6 +1,7 @@
 # Local AI/code-search cache
 .ace-tool/
 .superpowers/
+.worktrees/
 
 # Dependencies
 node_modules/
